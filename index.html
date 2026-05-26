@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify Tier Maker</title>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+  />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+</head>
+<body>
+  <!-- Tier Selection Modal -->
+  <div id="tier-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fas fa-layer-group"></i> Add to Tier</h3>
+        <button class="close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="tier-select">Select Tier:</label>
+          <select id="tier-select" class="form-input">
+            <!-- Options will be populated by JavaScript -->
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="modal-confirm" class="btn btn-primary">Add to Tier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Modal -->
+  <div id="save-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fas fa-save"></i> Save Tier List</h3>
+        <button class="close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="playlist-name-editable-container">
+          <label for="playlist-base-name">Playlist Base Name</label>
+          <input type="text" id="playlist-base-name" class="playlist-name-input" 
+                 value="My Tier List" placeholder="Enter playlist base name">
+        </div>
+        <div class="form-group">
+          <label>Save As:</label>
+          <div class="save-options">
+            <label class="radio-option">
+              <input type="radio" name="save-type" value="image" checked />
+              <span class="radio-checkmark"></span>
+              <span class="radio-label">Image</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="save-type" value="playlist" />
+              <span class="radio-checkmark"></span>
+              <span class="radio-label">Spotify Playlist</span>
+            </label>
+          </div>
+        </div>
+        <div id="playlist-options" style="display: none;">
+          <div class="tier-selection-header">
+            <h4>Select Tiers to Include</h4>
+            <label class="select-all-tiers">
+              <input type="checkbox" id="select-all-tiers" checked />
+              <span class="checkmark"></span>
+              Select All
+            </label>
+          </div>
+          <div id="tiers-save-list" class="tiers-grid"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeSaveModal()">Cancel</button>
+        <button id="save-confirm" class="btn btn-primary">
+          <i class="fas fa-save"></i> Save
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Playlist Modal -->
+  <div id="playlist-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fas fa-list-music"></i> Add Playlist Tracks</h3>
+        <button class="close-modal">&times;</button>
+      </div>
+      <div class="modal-body" id="playlist-modal-body">
+        <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Loading tracks...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- Navigation -->
+    <nav class="side-nav">
+      <div class="nav-header">
+        <i class="fab fa-spotify"></i>
+        <h1>Tier Maker</h1>
+      </div>
+      <div class="user-section">
+        <div id="login-container" class="auth-hidden">
+          <button class="spotify-login-btn" id="spotify-login-btn">
+            <i class="fab fa-spotify"></i> Connect Spotify
+          </button>
+        </div>
+        <div class="auth-visible" style="display: none;">
+          <div id="user-profile" class="user-profile"></div>
+          <button class="logout-btn" id="logout-btn">Log Out</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div class="content-header">
+        <h2 id="content-title">Create Tier List</h2>
+        <div class="header-actions">
+          <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="search-input" placeholder="Search tracks, albums, or playlists..." />
+          </div>
+          <button class="save-btn" id="save-tierlist">
+            <i class="fas fa-save"></i> Save Tier List
+          </button>
+        </div>
+      </div>
+
+      <div id="app">
+        <!-- Initial State (when not authenticated) -->
+        <div class="initial-state">
+          <div class="empty-state">
+            <i class="fas fa-music"></i>
+            <h3>Your Tier List Awaits</h3>
+            <p>Search for tracks, albums, or playlists to begin building your tier list.</p>
+            <button class="spotify-login-btn" id="main-login-btn">
+              <i class="fab fa-spotify"></i> Connect Spotify
+            </button>
+          </div>
+        </div>
+
+        <!-- Builder Container (shown when authenticated) -->
+        <div class="builder-container" style="display: none;">
+          <!-- Search Column -->
+          <div class="search-column">
+            <div class="results-header">
+              <h4>Search Results</h4>
+            </div>
+            <div class="search-section">
+              <h5><i class="fas fa-music"></i> Songs</h5>
+              <div class="song-list" id="song-results">
+                <div class="no-results">
+                  <i class="fas fa-search"></i>
+                  <p>Search for songs</p>
+                </div>
+              </div>
+            </div>
+            <div class="search-section">
+              <h5><i class="fas fa-compact-disc"></i> Albums</h5>
+              <div class="album-list" id="album-results">
+                <div class="no-results">
+                  <i class="fas fa-search"></i>
+                  <p>Search for albums</p>
+                </div>
+              </div>
+            </div>
+            <div class="search-section">
+              <h5><i class="fas fa-list"></i> Playlists</h5>
+              <div class="playlist-list" id="playlist-results">
+                <div class="no-results">
+                  <i class="fas fa-search"></i>
+                  <p>Search for playlists</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lobby Column -->
+          <div class="lobby-column">
+            <div class="lobby-header">
+              <h4>Lobby</h4>
+              <div class="lobby-actions">
+                <button id="select-all-lobby">
+                  <i class="fas fa-check-double"></i> Select All
+                </button>
+                <button id="clear-lobby">
+                  <i class="fas fa-times"></i> Clear
+                </button>
+              </div>
+            </div>
+            <div class="lobby" id="lobby">
+              <div class="empty-lobby">
+                <i class="fas fa-inbox"></i>
+                <p>Drag tracks here or add from search</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tier Column -->
+          <div class="tier-column">
+            <div class="tier-list-actions">
+              <button class="tier-action-btn" id="add-tier">
+                <i class="fas fa-plus"></i> Add Tier
+              </button>
+            </div>
+            <div class="tier-list" id="tier-list">
+              <!-- Tiers will be added here by JavaScript -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Templates -->
+  <template id="tier-template">
+    <div class="tier">
+      <div class="tier-header" style="background-color: #ff4d4d">
+        <input type="text" class="tier-name-editable" value="S" maxlength="2" data-original-value="S">
+        <div class="tier-actions">
+          <button class="change-color-btn" title="Change Color">
+            <i class="fas fa-palette"></i>
+          </button>
+          <button class="delete-tier"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
+      <div class="tier-content">
+        <div class="empty-tier">
+          <p>Drag tracks here</p>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <template id="track-template">
+    <div class="track search-result-track">
+      <div class="track-checkbox-container">
+        <input type="checkbox" class="track-select" />
+      </div>
+      <div class="track-image-container">
+        <img class="track-art" src="https://via.placeholder.com/80" alt="Track Art" />
+      </div>
+      <div class="track-info">
+        <div class="track-title">Track Title</div>
+        <div class="track-artist">Artist Name</div>
+      </div>
+    </div>
+  </template>
+
+  <template id="lobby-track-template">
+    <div class="track lobby-track">
+      <div class="track-image-container">
+        <img class="track-art" src="https://via.placeholder.com/80" alt="Track Art" />
+      </div>
+      <div class="track-info">
+        <div class="track-title">Track Title</div>
+        <div class="track-artist">Artist Name</div>
+      </div>
+      <button class="add-tier-btn">
+        <i class="fas fa-layer-group"></i> Tier
+      </button>
+    </div>
+  </template>
+
+  <template id="tier-track-template">
+    <div class="track tier-track">
+      <div class="track-image-container">
+        <img class="track-art" src="https://via.placeholder.com/80" alt="Track Art" />
+      </div>
+      <div class="track-info">
+        <div class="track-title">Track Title</div>
+      </div>
+    </div>
+  </template>
+
+  <template id="album-template">
+    <div class="album">
+      <div class="album-image-container">
+        <img class="album-art" src="https://via.placeholder.com/80" alt="Album Art" />
+      </div>
+      <div class="album-info">
+        <div class="album-title">Album Title</div>
+        <div class="album-artist">Artist Name • 10 tracks</div>
+      </div>
+      <button class="add-album">
+        <i class="fas fa-plus"></i> Add Album
+      </button>
+    </div>
+  </template>
+
+  <template id="playlist-template">
+    <div class="playlist">
+      <div class="playlist-image-container">
+        <img class="playlist-art" src="https://via.placeholder.com/80" alt="Playlist Art" />
+      </div>
+      <div class="playlist-info">
+        <div class="playlist-title">Playlist Title</div>
+        <div class="playlist-details">
+          <span class="playlist-owner">Owner Name</span>
+          <span class="playlist-tracks">• 50 tracks</span>
+        </div>
+      </div>
+      <button class="add-playlist">
+        <i class="fas fa-plus"></i> Add Playlist
+      </button>
+    </div>
+  </template>
+
+  <script src="/script.js"></script>
+</body>
+</html>
